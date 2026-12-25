@@ -35,11 +35,16 @@ node tools/publish.mjs
 ## GitHub 儲存庫、分支、Pages 來源、正式網址
 - 儲存庫：`https://github.com/peterkuo/tax-radar`（public，`main` 分支根目錄 Pages）
 - 正式網址：`https://peterkuo.github.io/tax-radar/`
-- 版本：`v001 · Beta`（待下方發布後填入確切 commit SHA 與線上驗收狀態）
+- 版本：`v001 · Beta`（首發 commit `9f37714f71db6dbff949fed3c6f285edfae32629`）
+- GitHub Pages Deployment：`8838579291`（狀態：`success`，`https_enforced: true`）。
+- 公開清單 `webApps`：已登記為 `app79`（`mathTools` 分類、`data-version-file data-beta`、18 語系名稱與摘要、`about/tax-radar/`、`about/zh-tw/tax-radar/`、`about/cards/tax-radar.svg`、`sitemap.xml`），於 `webApps v144`（commit `dad420952cebf81d96865026a87fd88cd3ac9fd5`）通過 `36/36` 測試並推送，Deployment `8838640727` 建立中。
+- Local 測試清單：`catalog.mjs --add tax-radar "統編雷達"` 已執行；`--refresh` 因本機 4417 清單服務當下未啟動未刷新。
+- `sitemap-sync` 狀態：`pending`（原因：本機環境無法直連 `peterkuo.github.io:443` 逾時，`preflight-failed`）。
 
 ## 已測項目與結果、實機待測項目
 - 已測：`node --test tools/verify.mjs`（13/13 PASS）、無頭 Edge E2E（桌面 1280×800 / 手機 390×844 無溢位、0 console/page/network error、5 組真實雙 QR 解碼＋50% 皺折陰影 DUPLICATE 攔截、UTF-8 BOM CSV、1080px 紅框退件圖卡、Clear+Undo、`localStorage` 重整還原、`zh-TW`/`en`/`ar` RTL、`file://` 獨立 `offline.html` 掃描 PASS）。
-- 待實機驗證：iPhone Safari / Android Chrome 真實鏡頭連續掃描實體熱感紙電子發票、iOS 主畫面安裝版手動更新與頂端模糊區、手電筒補光燈、震動觸感。
+- 線上抽查受限：GitHub API 已確認 Pages 部署 `success`，但本機對 `peterkuo.github.io:443` 連線逾時，未能直接從本機抓取線上 `version.js` 內容或完成 `sitemap-sync`。
+- 待實機驗證：iPhone Safari / Android Chrome 真實鏡頭連續掃描實體熱感紙電子發票、iOS 主畫面安裝版手動更新與頂端模糊區、手電筒補光燈、震動觸感、GoatCounter 後台實際入帳。
 
 ## 已知限制與下一步
 - 右碼含中文 Big5 編碼在純靜態環境下若未經 UTF-8 標記會僅解析可讀欄位或安全降級，不影響左碼前 77 碼報帳核心判斷。
