@@ -1,0 +1,46 @@
+# tax-radar 專案交接
+
+## 目標與使用情境
+- **統編雷達（TaxRadar）**：零 OCR、零雲端上傳的台灣電子發票雙 QR 連掃報帳工具。
+- 目標場景：結帳櫃台確認統編、或整疊零用金報帳時快速連掃，0.3 秒以音震即時攔截「漏打／打錯統編、重複請款、跨期發票」，一鍵匯出 Excel 不亂碼 UTF-8 BOM CSV 與紅框退件圖卡 PNG，同時焚毀原圖僅留 KB 級字軌防重索引。
+- 裝置優先順序：偏行動裝置（實戰單手掃描），完整兼顧桌面滑鼠鍵盤與免相機互動示範模式。
+
+## 使用者已確認的偏好、專案例外及原因
+- 使用者在相機類 Web App 30 人腦暴定案後一次明確授權：直接完成規格設計、實作、自動化驗收、`offline.html` 打包、本機 Git 提交、建立並推送 GitHub 公開儲存庫、啟用 GitHub Pages、登記本機與公開 `webApps` 清單（標記 `v001 · Beta`）並完成收尾。
+- **Beta 標記（v001 · Beta）**：`version.js` 保持標準 `v001`，頁首低調顯示 `Beta` 標籤；完整翻譯繁體中文（台灣）與英文，其餘 16 語系 App 專屬字串暫 fallback 至英文，共用控制保留 18 語系。
+- **R053 分享按鈕位置**：屬可分享設定參數（`#taxid=...&period=...&prev=1`）之實用互動工具，將「複製設定連結」置於頂列低誤觸處。
+
+## 檔案分工、資料保存、版本與快取機制
+- `index.html` / `style.css` / `app.js`：主介面、無印低彩度樣式與互動流程（含全域錯誤逃生提示與 Undo）。
+- `invoice-parser.js`：財政部電子發票左碼前 77 碼嚴格解析、2023/04 新版統編 mod-5 檢核、右碼容錯降級、雙月期別歸併、重複判定、6 組示範發票、UTF-8 BOM 防公式注入 CSV。
+- `qr-pipeline.js`：雙 ROI 動態裁切、積分圖 Bradley-Roth 局部自適應二值化、原生 `BarcodeDetector`＋本機 `jsQR` 雙軌解碼、真實可掃台灣發票熱感紙示範 Canvas 產生器。
+- `storage.js`：IndexedDB `tax-radar-dedup`（僅存 KB 級字軌防重索引，無圖片／無個資），具 `localStorage` 與記憶體降級備援；偏好設定採 `schemaVersion: 1`。
+- `card-export.js`：Canvas 2D 產生 1080px 紅框退件圖卡 PNG（不保留原圖）。
+- `vendor/jsQR.js`（Apache-2.0, v1.4.0）、`vendor/qr-encode.js`（MIT, @paulmillr/qr v0.3.0）。
+- `sw.js` / `site.js` / `download.js` / `versions.js` / `manifest.webmanifest`：快取隔離（browser / manual）、R037 `from=webApps`、Ctrl/⌘+S 單檔下載、按需歷史版本、僅正式站 GoatCounter `/tax-radar/`。
+
+## 單檔離線版產生與驗收、授權和素材來源
+- `node tools/offline.mjs` 內聯 CSS、全部本機 JS（含 `jsQR.js` 與 `qr-encode.js`）、`LICENSE` 及 `vendor/THIRD-PARTY-NOTICES.txt` 為單一 `offline.html`（零外部連結、零統計、零 Service Worker）。
+- 完整權利與第三方盤點見 `docs/RIGHTS.md`。
+
+## 本機預覽、測試、建置及發布指令
+```sh
+node tools/icons.mjs
+node tools/offline.mjs
+node --test tools/verify.mjs
+node tools/preview.mjs 4173
+node tools/publish.mjs
+```
+
+## GitHub 儲存庫、分支、Pages 來源、正式網址
+- 儲存庫：`https://github.com/peterkuo/tax-radar`（public，`main` 分支根目錄 Pages）
+- 正式網址：`https://peterkuo.github.io/tax-radar/`
+- 版本：`v001 · Beta`（待下方發布後填入確切 commit SHA 與線上驗收狀態）
+
+## 已測項目與結果、實機待測項目
+- 已測：`node --test tools/verify.mjs`（13/13 PASS）、無頭 Edge E2E（桌面 1280×800 / 手機 390×844 無溢位、0 console/page/network error、5 組真實雙 QR 解碼＋50% 皺折陰影 DUPLICATE 攔截、UTF-8 BOM CSV、1080px 紅框退件圖卡、Clear+Undo、`localStorage` 重整還原、`zh-TW`/`en`/`ar` RTL、`file://` 獨立 `offline.html` 掃描 PASS）。
+- 待實機驗證：iPhone Safari / Android Chrome 真實鏡頭連續掃描實體熱感紙電子發票、iOS 主畫面安裝版手動更新與頂端模糊區、手電筒補光燈、震動觸感。
+
+## 已知限制與下一步
+- 右碼含中文 Big5 編碼在純靜態環境下若未經 UTF-8 標記會僅解析可讀欄位或安全降級，不影響左碼前 77 碼報帳核心判斷。
+- 下一步待實機測試後補齊其餘 16 語系 App 專屬文案並視使用者決定轉正移除 `Beta` 標記。

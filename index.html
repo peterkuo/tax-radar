@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#1d5b4c">
+  <meta name="description" content="TaxRadar — 100% local Taiwan e-Invoice dual-QR expense scanner. Catch missing or wrong tax IDs, duplicates, and wrong periods offline with zero OCR and zero uploads.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="TaxRadar — Taiwan e-Invoice Dual-QR Scanner">
+  <meta property="og:description" content="Zero OCR, zero cloud upload. Rapidly verify Taiwan e-Invoice dual QR codes for missing Tax IDs, duplicates, and wrong periods, then export Excel-safe CSV and red-box rejection cards.">
+  <title>TaxRadar</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./vendor/jsQR.js"></script>
+  <script defer src="./vendor/qr-encode.js"></script>
+  <script defer src="./invoice-parser.js"></script>
+  <script defer src="./qr-pipeline.js"></script>
+  <script defer src="./storage.js"></script>
+  <script defer src="./card-export.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div id="fatalBanner" class="fatal-banner" role="alert" hidden>
+    <span data-text="errorFallback">Something went wrong locally.</span>
+    <button id="reloadApp" type="button" data-text="reloadBtn">Reload</button>
+  </div>
+
+  <main class="workspace">
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appHeading" data-text="appTitle">TaxRadar</strong>
+        <span class="version-group" dir="ltr">
+          <small id="version">v001</small>
+          <small class="beta-tag" data-text="badgeBeta">Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <button id="shareLink" type="button" class="btn-ghost btn-compact" data-text="shareLinkBtn">Copy Link</button>
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="btn-icon" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div class="grid-layout">
+      <section class="scanner-column" aria-label="Scanner">
+        <div class="mode-switch" role="tablist">
+          <button id="tabCamera" type="button" role="tab" aria-selected="false" data-text="modeCamera">Live Camera</button>
+          <button id="tabDemo" type="button" role="tab" aria-selected="true" data-text="modeDemo">Demo Mode</button>
+        </div>
+
+        <div id="stageWrap" class="stage-wrap">
+          <video id="cameraVideo" playsinline muted autoplay hidden></video>
+          <canvas id="stageCanvas" width="640" height="420"></canvas>
+          <div id="roiOverlay" class="roi-overlay" aria-hidden="true">
+            <div class="roi-box roi-left"><span>L · 77+</span></div>
+            <div class="roi-box roi-right"><span>R · **</span></div>
+          </div>
+          <div id="flashFrame" class="flash-frame" aria-hidden="true"></div>
+        </div>
+
+        <div id="cameraControls" class="control-row" hidden>
+          <button id="toggleCamera" type="button" class="btn-primary" data-text="startCam">Start Camera</button>
+          <label class="file-btn" for="photoInput">
+            <span data-text="importPhoto">Import Photo</span>
+            <input id="photoInput" type="file" accept="image/*" hidden>
+          </label>
+          <button id="toggleTorch" type="button" class="btn-ghost" data-text="torchBtn" hidden>Torch</button>
+        </div>
+
+        <div id="demoControls" class="demo-panel">
+          <div class="preset-row" id="demoPresets">
+            <button type="button" class="preset-btn active" data-demo="pass" data-text="demoPass">Pass</button>
+            <button type="button" class="preset-btn" data-demo="missing" data-text="demoMissing">No Tax ID</button>
+            <button type="button" class="preset-btn" data-demo="wrong" data-text="demoWrong">Wrong ID</button>
+            <button type="button" class="preset-btn" data-demo="period" data-text="demoPeriod">Old Period</button>
+            <button type="button" class="preset-btn" data-demo="degraded" data-text="demoDegraded">Right Fold</button>
+            <button type="button" class="preset-btn" data-demo="prev" data-text="demoPrev">Prev Period</button>
+          </div>
+          <div class="demo-slider-row">
+            <label for="wrinkleRange" data-text="demoWrinkleLabel">Wrinkle / Shadow</label>
+            <input id="wrinkleRange" type="range" min="0" max="85" value="0">
+            <output id="wrinkleVal" dir="ltr">0%</output>
+          </div>
+          <div class="control-row">
+            <button id="scanDemoBtn" type="button" class="btn-primary" data-text="demoScanBtn">Scan Demo Invoice</button>
+            <button id="scanDemoAllBtn" type="button" class="btn-secondary" data-text="demoScanAllBtn">Run Batch Demo</button>
+            <label class="file-btn" for="demoPhotoInput">
+              <span data-text="importPhoto">Import Photo</span>
+              <input id="demoPhotoInput" type="file" accept="image/*" hidden>
+            </label>
+          </div>
+        </div>
+
+        <div class="toggle-strip">
+          <label class="chip-toggle"><input id="chkEnhance" type="checkbox" checked><span data-text="filterLabel">Anti-wrinkle</span></label>
+          <label class="chip-toggle"><input id="chkBinPreview" type="checkbox"><span data-text="previewBinLabel">B&amp;W Preview</span></label>
+          <label class="chip-toggle"><input id="chkSound" type="checkbox" checked><span data-text="soundLabel">Sound</span></label>
+          <label class="chip-toggle"><input id="chkVibrate" type="checkbox" checked><span data-text="vibrateLabel">Vibrate</span></label>
+        </div>
+
+        <div id="verdictBanner" class="verdict-banner state-idle" role="status" aria-live="polite">
+          <div class="verdict-top">
+            <span id="verdictBadge" class="verdict-badge">READY</span>
+            <span id="verdictMeta" class="verdict-meta" dir="ltr"></span>
+          </div>
+          <p id="verdictDetail" class="verdict-detail" data-text="statusIdle">Ready to scan Taiwan e-Invoice dual QR codes.</p>
+          <small id="burnNotice" class="burn-notice" data-text="statusBurned">Image buffer wiped locally · Track index kept in KB.</small>
+        </div>
+      </section>
+
+      <section class="ledger-column" aria-label="Settings and expense batch">
+        <div class="card settings-card">
+          <div class="field-grid">
+            <div class="field">
+              <label for="targetTaxId" data-text="targetTaxLabel">Company Tax ID (8 digits)</label>
+              <div class="tax-input-wrap">
+                <input id="targetTaxId" type="text" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr" placeholder="24536806">
+                <span id="taxCheckBadge" class="tax-badge" data-text="taxEmpty">Enter 8 digits</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="targetPeriod" data-text="periodLabel">Claim Period</label>
+              <select id="targetPeriod"></select>
+            </div>
+          </div>
+          <label class="inline-check">
+            <input id="allowPrevPeriod" type="checkbox">
+            <span data-text="allowPrevLabel">Allow previous period</span>
+          </label>
+        </div>
+
+        <div class="stats-grid" aria-label="Summary">
+          <div class="stat-box"><span data-text="statTotal">Scanned</span><output id="statTotal" dir="ltr">0</output></div>
+          <div class="stat-box stat-ok"><span data-text="statPass">Passed</span><output id="statPass" dir="ltr">0</output></div>
+          <div class="stat-box stat-bad"><span data-text="statIssue">Flagged</span><output id="statIssue" dir="ltr">0</output></div>
+          <div class="stat-box"><span data-text="statAmount">Total NT$</span><output id="statAmount" dir="ltr">0</output></div>
+        </div>
+
+        <div class="export-bar">
+          <button id="exportCsvBtn" type="button" class="btn-primary" data-text="exportCsv">Export CSV (Excel)</button>
+          <button id="exportCardBtn" type="button" class="btn-danger" data-text="exportCard">Rejection Card PNG</button>
+          <button id="clearBatchBtn" type="button" class="btn-ghost" data-text="clearBatch">Clear Batch</button>
+        </div>
+
+        <div class="card list-card">
+          <div class="list-head">
+            <h2 data-text="listTitle">Expense Batch</h2>
+            <button id="undoClearBtn" type="button" class="btn-ghost btn-compact" data-text="undoBtn" hidden>Undo</button>
+          </div>
+          <div id="emptyState" class="empty-state" data-text="listEmpty">No invoices scanned yet. Use Demo Mode or Live Camera to start.</div>
+          <ul id="invoiceList" class="invoice-list"></ul>
+        </div>
+      </section>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <dialog id="cardDialog" aria-labelledby="cardModalHeading">
+    <form method="dialog" class="dialog-head">
+      <h2 id="cardModalHeading" data-text="cardModalTitle">Rejection Card Preview</h2>
+      <button id="closeCardDialog" type="submit" class="btn-icon" aria-label="Close">×</button>
+    </form>
+    <div id="cardPreviewHost" class="card-preview-host"></div>
+    <div class="dialog-actions">
+      <button id="downloadCardBtn" type="button" class="btn-danger" data-text="cardDownloadBtn">Download PNG</button>
+    </div>
+  </dialog>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" class="btn-icon" aria-label="Close">×</button>
+    </form>
+
+    <div class="help-section">
+      <p data-text="helpIntro"></p>
+      <h3 data-text="helpPrivacyTitle">Zero Upload &amp; Image Destruction</h3>
+      <p data-text="helpPrivacyBody"></p>
+      <h3 data-text="helpSpecTitle">MoF Dual-QR Rule</h3>
+      <p data-text="helpSpecBody"></p>
+      <h3 data-text="helpTipsTitle">Thermal Paper Tips</h3>
+      <p data-text="helpTipsBody"></p>
+    </div>
+
+    <div class="dedup-box">
+      <h3 data-text="dedupTitle">Local Dedup Index</h3>
+      <p><span data-text="dedupCountPrefix">Tracks stored locally:</span> <strong id="dedupCount" dir="ltr">0</strong> <small id="dedupMode" dir="ltr"></small></p>
+      <button id="clearDedupBtn" type="button" class="btn-ghost btn-compact" data-text="clearDedupBtn">Reset Dedup Index</button>
+    </div>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="tax-radar.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+        <a id="otherAppsLink" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps" aria-label="See more apps by TaiOne (opens in a new tab)">See more apps by TaiOne ↗</a>
+      </div>
+    </footer>
+  </dialog>
+</body>
+</html>

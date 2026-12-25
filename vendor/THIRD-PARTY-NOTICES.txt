@@ -1,0 +1,15 @@
+Third-Party Software Notices (TaxRadar)
+
+1. jsQR v1.4.0
+   Repository: https://github.com/cozmo/jsQR
+   Copyright: Cosmo Wolfe, Jefff Nelson
+   License: Apache License, Version 2.0
+   Local file: vendor/jsQR.js
+   Used for: 100% local QR code decoding fallback (including iOS Safari without BarcodeDetector) and adaptive-binarized receipt decoding.
+
+2. @paulmillr/qr v0.3.0
+   Repository: https://github.com/paulmillr/qr
+   Copyright (c) 2023 Paul Miller (https://paulmillr.com)
+   License: MIT License (dual-licensed Apache-2.0 OR MIT; MIT selected)
+   Local file: vendor/qr-encode.js
+   Used for: Generating real scannable sample Taiwan e-Invoice dual-QR codes inside the built-in no-camera interactive demo mode.
