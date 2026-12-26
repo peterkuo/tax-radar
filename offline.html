@@ -268,9 +268,10 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 28% 12% 16%;
-  gap: 8%;
+  padding: 16% 4%;
+  gap: 2%;
 }
+.roi-overlay[hidden] { display: none; }
 .roi-box {
   flex: 1;
   height: 100%;
@@ -312,13 +313,34 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   flex: 1 1 110px;
 }
 .demo-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
   border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--line);
+  padding: 0 10px;
+}
+.demo-panel summary {
+  list-style: none;
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.demo-panel summary::-webkit-details-marker { display: none; }
+.demo-panel summary::after {
+  content: '▾';
+  font-size: 0.9rem;
+  transition: transform 120ms ease;
+}
+.demo-panel[open] summary::after { transform: rotate(180deg); }
+.demo-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
 }
 .demo-panel[hidden], .control-row[hidden], button[hidden] { display: none; }
 
@@ -434,17 +456,36 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   color: var(--muted);
 }
 
-/* Right column cards */
+/* Top settings bar */
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 12px;
 }
+.settings-card {
+  padding: 10px 12px;
+  transition: border-color 140ms ease;
+}
+.settings-card.needs-tax {
+  border-color: var(--dup);
+  box-shadow: 0 0 0 1px rgba(196, 98, 16, 0.18);
+}
 .field-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr) auto;
   gap: 10px;
+  align-items: end;
+}
+@media (max-width: 780px) {
+  .field-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+    gap: 8px;
+  }
+  .field-grid .inline-check {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
 }
 @media (max-width: 480px) {
   .field-grid { grid-template-columns: 1fr; }
@@ -494,10 +535,11 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 8px;
-  font-size: 0.88rem;
+  min-height: var(--tap-min);
+  font-size: 0.86rem;
   color: var(--muted);
   cursor: pointer;
+  white-space: nowrap;
 }
 .inline-check input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
 
@@ -587,6 +629,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 .inv-row.status-PASS { border-inline-start-color: var(--ok); }
 .inv-row.status-MISSING_TAX_ID,
+.inv-row.status-NO_TARGET_TAX_ID,
 .inv-row.status-WRONG_TAX_ID,
 .inv-row.status-INVALID_BUYER_ID { border-inline-start-color: var(--bad); }
 .inv-row.status-DUPLICATE { border-inline-start-color: var(--dup); }
@@ -636,11 +679,12 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   font-size: 0.8rem;
 }
 
-/* Toast (non-shifting overlay) */
+/* Toast (non-shifting top-layer overlay) */
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: max(18px, env(safe-area-inset-bottom));
+  inset: auto auto max(18px, env(safe-area-inset-bottom)) 50%;
+  margin: 0;
+  border: 0;
   transform: translateX(-50%);
   background: #24302a;
   color: #fffef9;
@@ -774,17 +818,37 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
       <div class="brand">
         <strong id="appHeading" data-text="appTitle">TaxRadar</strong>
         <span class="version-group" dir="ltr">
-          <small id="version">v001</small>
+          <small id="version">v002</small>
           <small class="beta-tag" data-text="badgeBeta">Beta</small>
           <small class="byline">by TaiOne</small>
         </span>
       </div>
       <div class="top-actions">
-        <button id="shareLink" type="button" class="btn-ghost btn-compact" data-text="shareLinkBtn">Copy Link</button>
+        <button id="shareLink" type="button" class="btn-ghost btn-compact" data-text="shareLinkBtn">Share Tax ID Link</button>
         <select id="language" aria-label="Language"></select>
         <button id="help" type="button" class="btn-icon" aria-label="Help" aria-haspopup="dialog">?</button>
       </div>
     </header>
+
+    <section id="settingsBar" class="card settings-card" aria-label="Company settings">
+      <div class="field-grid">
+        <div class="field">
+          <label for="targetTaxId" data-text="targetTaxLabel">Company Tax ID (8 digits)</label>
+          <div class="tax-input-wrap">
+            <input id="targetTaxId" type="text" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr" placeholder="24536806">
+            <span id="taxCheckBadge" class="tax-badge" data-text="taxEmpty">Enter 8 digits</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="targetPeriod" data-text="periodLabel">Claim Period</label>
+          <select id="targetPeriod"></select>
+        </div>
+        <label class="inline-check">
+          <input id="allowPrevPeriod" type="checkbox">
+          <span data-text="allowPrevLabel">Allow previous period</span>
+        </label>
+      </div>
+    </section>
 
     <div class="grid-layout">
       <section class="scanner-column" aria-label="Scanner">
@@ -796,9 +860,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
         <div id="stageWrap" class="stage-wrap">
           <video id="cameraVideo" playsinline muted autoplay hidden></video>
           <canvas id="stageCanvas" width="640" height="420"></canvas>
-          <div id="roiOverlay" class="roi-overlay" aria-hidden="true">
-            <div class="roi-box roi-left"><span>L · 77+</span></div>
-            <div class="roi-box roi-right"><span>R · **</span></div>
+          <div id="roiOverlay" class="roi-overlay" aria-hidden="true" hidden>
+            <div class="roi-box roi-left"><span data-text="roiLeft">Left QR</span></div>
+            <div class="roi-box roi-right"><span data-text="roiRight">Right QR</span></div>
           </div>
           <div id="flashFrame" class="flash-frame" aria-hidden="true"></div>
         </div>
@@ -812,33 +876,34 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
           <button id="toggleTorch" type="button" class="btn-ghost" data-text="torchBtn" hidden>Torch</button>
         </div>
 
-        <div id="demoControls" class="demo-panel">
-          <div class="preset-row" id="demoPresets">
-            <button type="button" class="preset-btn active" data-demo="pass" data-text="demoPass">Pass</button>
-            <button type="button" class="preset-btn" data-demo="missing" data-text="demoMissing">No Tax ID</button>
-            <button type="button" class="preset-btn" data-demo="wrong" data-text="demoWrong">Wrong ID</button>
-            <button type="button" class="preset-btn" data-demo="period" data-text="demoPeriod">Old Period</button>
-            <button type="button" class="preset-btn" data-demo="degraded" data-text="demoDegraded">Right Fold</button>
-            <button type="button" class="preset-btn" data-demo="prev" data-text="demoPrev">Prev Period</button>
+        <details id="demoControls" class="demo-panel">
+          <summary data-text="demoDrawerTitle">Interactive Demo &amp; Test Samples</summary>
+          <div class="demo-panel-body">
+            <div class="preset-row" id="demoPresets">
+              <button type="button" class="preset-btn active" data-demo="pass" data-text="demoPass">Pass</button>
+              <button type="button" class="preset-btn" data-demo="missing" data-text="demoMissing">No Tax ID</button>
+              <button type="button" class="preset-btn" data-demo="wrong" data-text="demoWrong">Wrong ID</button>
+              <button type="button" class="preset-btn" data-demo="period" data-text="demoPeriod">Old Period</button>
+              <button type="button" class="preset-btn" data-demo="degraded" data-text="demoDegraded">Right Fold</button>
+              <button type="button" class="preset-btn" data-demo="prev" data-text="demoPrev">Prev Period</button>
+            </div>
+            <div class="demo-slider-row">
+              <label for="wrinkleRange" data-text="demoWrinkleLabel">Wrinkle / Shadow</label>
+              <input id="wrinkleRange" type="range" min="0" max="85" value="0">
+              <output id="wrinkleVal" dir="ltr">0%</output>
+            </div>
+            <div class="control-row">
+              <button id="scanDemoBtn" type="button" class="btn-primary" data-text="demoScanBtn">Scan Demo Invoice</button>
+              <button id="scanDemoAllBtn" type="button" class="btn-secondary" data-text="demoScanAllBtn">Run Batch Demo</button>
+              <label class="file-btn" for="demoPhotoInput">
+                <span data-text="importPhoto">Import Photo</span>
+                <input id="demoPhotoInput" type="file" accept="image/*" hidden>
+              </label>
+            </div>
           </div>
-          <div class="demo-slider-row">
-            <label for="wrinkleRange" data-text="demoWrinkleLabel">Wrinkle / Shadow</label>
-            <input id="wrinkleRange" type="range" min="0" max="85" value="0">
-            <output id="wrinkleVal" dir="ltr">0%</output>
-          </div>
-          <div class="control-row">
-            <button id="scanDemoBtn" type="button" class="btn-primary" data-text="demoScanBtn">Scan Demo Invoice</button>
-            <button id="scanDemoAllBtn" type="button" class="btn-secondary" data-text="demoScanAllBtn">Run Batch Demo</button>
-            <label class="file-btn" for="demoPhotoInput">
-              <span data-text="importPhoto">Import Photo</span>
-              <input id="demoPhotoInput" type="file" accept="image/*" hidden>
-            </label>
-          </div>
-        </div>
+        </details>
 
         <div class="toggle-strip">
-          <label class="chip-toggle"><input id="chkEnhance" type="checkbox" checked><span data-text="filterLabel">Anti-wrinkle</span></label>
-          <label class="chip-toggle"><input id="chkBinPreview" type="checkbox"><span data-text="previewBinLabel">B&amp;W Preview</span></label>
           <label class="chip-toggle"><input id="chkSound" type="checkbox" checked><span data-text="soundLabel">Sound</span></label>
           <label class="chip-toggle"><input id="chkVibrate" type="checkbox" checked><span data-text="vibrateLabel">Vibrate</span></label>
         </div>
@@ -853,37 +918,17 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
         </div>
       </section>
 
-      <section class="ledger-column" aria-label="Settings and expense batch">
-        <div class="card settings-card">
-          <div class="field-grid">
-            <div class="field">
-              <label for="targetTaxId" data-text="targetTaxLabel">Company Tax ID (8 digits)</label>
-              <div class="tax-input-wrap">
-                <input id="targetTaxId" type="text" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr" placeholder="24536806">
-                <span id="taxCheckBadge" class="tax-badge" data-text="taxEmpty">Enter 8 digits</span>
-              </div>
-            </div>
-            <div class="field">
-              <label for="targetPeriod" data-text="periodLabel">Claim Period</label>
-              <select id="targetPeriod"></select>
-            </div>
-          </div>
-          <label class="inline-check">
-            <input id="allowPrevPeriod" type="checkbox">
-            <span data-text="allowPrevLabel">Allow previous period</span>
-          </label>
-        </div>
-
+      <section class="ledger-column" aria-label="Expense batch">
         <div class="stats-grid" aria-label="Summary">
           <div class="stat-box"><span data-text="statTotal">Scanned</span><output id="statTotal" dir="ltr">0</output></div>
           <div class="stat-box stat-ok"><span data-text="statPass">Passed</span><output id="statPass" dir="ltr">0</output></div>
           <div class="stat-box stat-bad"><span data-text="statIssue">Flagged</span><output id="statIssue" dir="ltr">0</output></div>
-          <div class="stat-box"><span data-text="statAmount">Total NT$</span><output id="statAmount" dir="ltr">0</output></div>
+          <div class="stat-box"><span data-text="statAmount">Valid NT$</span><output id="statAmount" dir="ltr">0</output></div>
         </div>
 
         <div class="export-bar">
           <button id="exportCsvBtn" type="button" class="btn-primary" data-text="exportCsv">Export CSV (Excel)</button>
-          <button id="exportCardBtn" type="button" class="btn-danger" data-text="exportCard">Rejection Card PNG</button>
+          <button id="exportCardBtn" type="button" class="btn-secondary" data-text="exportCard">Rejection Card PNG</button>
           <button id="clearBatchBtn" type="button" class="btn-ghost" data-text="clearBatch">Clear Batch</button>
         </div>
 
@@ -898,7 +943,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
       </section>
     </div>
 
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" hidden></div>
   </main>
 
   <dialog id="cardDialog" aria-labelledby="cardModalHeading">
@@ -908,7 +953,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
     </form>
     <div id="cardPreviewHost" class="card-preview-host"></div>
     <div class="dialog-actions">
-      <button id="downloadCardBtn" type="button" class="btn-danger" data-text="cardDownloadBtn">Download PNG</button>
+      <button id="copyCardBtn" type="button" class="btn-secondary" data-text="cardCopyBtn">Copy Image</button>
+      <button id="downloadCardBtn" type="button" class="btn-primary" data-text="cardDownloadBtn">Download PNG</button>
     </div>
   </dialog>
 
@@ -982,7 +1028,7 @@ Third-Party Software Notices (TaxRadar)
     </footer>
   </dialog>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -1543,14 +1589,17 @@ const enApp = {
   "taxEmpty": "Enter 8 digits",
   "periodLabel": "Claim Period",
   "allowPrevLabel": "Allow previous period",
-  "shareLinkBtn": "Copy Link",
-  "shareCopied": "Settings link copied",
+  "shareLinkBtn": "Share Tax ID Link",
+  "shareCopied": "Tax ID link copied",
   "modeCamera": "Live Camera",
   "modeDemo": "Demo Mode",
   "startCam": "Start Camera",
   "stopCam": "Stop Camera",
   "importPhoto": "Import Photo",
   "torchBtn": "Torch",
+  "roiLeft": "Left QR",
+  "roiRight": "Right QR",
+  "demoDrawerTitle": "Interactive Demo & Test Samples",
   "filterLabel": "Anti-wrinkle",
   "soundLabel": "Sound",
   "vibrateLabel": "Vibrate",
@@ -1572,17 +1621,18 @@ const enApp = {
   "statusMissing": "MISSING TAX ID",
   "statusWrong": "WRONG TAX ID",
   "statusInvalid": "BAD TAX ID CHECK",
+  "statusNoTarget": "SET TAX ID FIRST",
   "statusDup": "DUPLICATE CLAIM",
   "statusPeriod": "WRONG PERIOD",
   "statusRightDegraded": "Right QR unreadable (degraded gracefully; left 77 chars verified).",
-  "statusDecodedNone": "No valid Taiwan e-Invoice left QR detected. Adjust lighting or anti-wrinkle filter.",
+  "statusDecodedNone": "No valid Taiwan e-Invoice left QR detected. Adjust lighting or distance.",
   "statusBurned": "Image buffer wiped locally · Track index kept in KB.",
   "statTotal": "Scanned",
   "statPass": "Passed",
   "statIssue": "Flagged",
-  "statAmount": "Total NT$",
+  "statAmount": "Valid NT$",
   "listTitle": "Expense Batch",
-  "listEmpty": "No invoices scanned yet. Use Demo Mode or Live Camera to start.",
+  "listEmpty": "No invoices scanned yet. Use Live Camera or Demo Mode to start.",
   "exportCsv": "Export CSV",
   "exportCard": "Rejection Card",
   "clearBatch": "Clear Batch",
@@ -1590,10 +1640,12 @@ const enApp = {
   "toastCleared": "Batch cleared (dedup index kept).",
   "toastCsv": "UTF-8 BOM CSV downloaded.",
   "toastCard": "Red-box rejection card ready.",
+  "toastCardCopied": "Rejection card copied — paste directly into chat.",
+  "toastCopyUnsupported": "Image clipboard unsupported here — please use Download PNG.",
   "toastNoIssues": "No flagged invoices yet — great batch!",
   "toastDupReset": "Dedup index cleared.",
   "toastPhotoDone": "Photo decoded & released.",
-  "toastNeedTarget": "Note: Set your 8-digit Tax ID to catch wrong buyer IDs.",
+  "toastNeedTarget": "Enter your 8-digit Company Tax ID first so invoices can be verified.",
   "dedupTitle": "Local Dedup Index",
   "dedupCountPrefix": "Tracks stored locally:",
   "clearDedupBtn": "Reset Dedup Index",
@@ -1601,6 +1653,7 @@ const enApp = {
   "rowCardBtn": "Card",
   "rowDelBtn": "Remove",
   "cardModalTitle": "Rejection Card Preview",
+  "cardCopyBtn": "Copy Image",
   "cardDownloadBtn": "Download PNG",
   "cardTitle": "e-Invoice Rejection Notice",
   "cardTarget": "Required Tax ID",
@@ -1616,7 +1669,7 @@ const enApp = {
   "helpSpecTitle": "MoF Dual-QR Rule",
   "helpSpecBody": "The Left QR strictly parses the deterministic first 77 characters (track number, ROC date, random code, hex amounts, buyer/seller Tax IDs). If the Right QR is torn or faded, TaxRadar degrades gracefully and still verifies the invoice.",
   "helpTipsTitle": "Thermal Paper Tips",
-  "helpTipsBody": "Enable Anti-wrinkle adaptive binarization for creased or low-contrast receipts. Use Demo Mode to verify the full decoding pipeline without a physical invoice or camera.",
+  "helpTipsBody": "Anti-wrinkle adaptive enhancement runs automatically on creased or low-contrast receipts. Use Demo Mode to verify the full decoding pipeline without a physical invoice or camera.",
   "otherApps": "See more apps by TaiOne ↗",
   "otherAppsAria": "See more apps by TaiOne (opens in a new tab)",
   "prefsTitle": "Scanner Preferences",
@@ -1643,14 +1696,17 @@ const zhTWApp = {
   "taxEmpty": "請輸入 8 碼統編",
   "periodLabel": "報帳期別",
   "allowPrevLabel": "允許前一期發票",
-  "shareLinkBtn": "複製設定連結",
-  "shareCopied": "已複製帶統編的設定連結",
+  "shareLinkBtn": "分享統編連結",
+  "shareCopied": "已複製帶公司統編的分享連結",
   "modeCamera": "即時連掃",
   "modeDemo": "互動示範",
   "startCam": "開啟鏡頭",
   "stopCam": "停止鏡頭",
   "importPhoto": "匯入照片",
   "torchBtn": "補光燈",
+  "roiLeft": "左碼",
+  "roiRight": "右碼",
+  "demoDrawerTitle": "互動示範與測試樣本",
   "filterLabel": "抗皺折二值化",
   "soundLabel": "音效",
   "vibrateLabel": "震動",
@@ -1672,17 +1728,18 @@ const zhTWApp = {
   "statusMissing": "漏打統編",
   "statusWrong": "打錯統編",
   "statusInvalid": "統編檢查碼異常",
+  "statusNoTarget": "未設目標統編",
   "statusDup": "重複請款",
   "statusPeriod": "跨期發票",
   "statusRightDegraded": "右碼未讀（已自動降級，左碼 77 碼核驗完成）。",
-  "statusDecodedNone": "未偵測到台灣電子發票左碼，請調整光線或開啟抗皺折二值化。",
+  "statusDecodedNone": "未偵測到台灣電子發票左碼，請調整光線與距離。",
   "statusBurned": "原圖暫存已即時焚毀 · 僅留 KB 級字軌防重索引。",
   "statTotal": "已掃張數",
   "statPass": "通過",
   "statIssue": "異常攔截",
-  "statAmount": "總計 NT$",
+  "statAmount": "合格總額 NT$",
   "listTitle": "本次報帳清單",
-  "listEmpty": "尚未掃描發票。可使用「互動示範」或「開啟鏡頭」開始。",
+  "listEmpty": "尚未掃描發票。可使用「開啟鏡頭」或「互動示範」開始。",
   "exportCsv": "匯出 CSV",
   "exportCard": "紅框退件卡",
   "clearBatch": "清空本批",
@@ -1690,10 +1747,12 @@ const zhTWApp = {
   "toastCleared": "已清空本批清單（保留防重字軌索引）。",
   "toastCsv": "已匯出 UTF-8 BOM CSV。",
   "toastCard": "已產生紅框退件圖卡。",
+  "toastCardCopied": "已複製退件圖卡，可直接貼到 LINE！",
+  "toastCopyUnsupported": "此瀏覽器不支援複製圖片，請改用下載 PNG。",
   "toastNoIssues": "本批沒有異常發票，太讚了！",
   "toastDupReset": "已清空字軌防重索引。",
   "toastPhotoDone": "照片已解碼並釋放原圖。",
-  "toastNeedTarget": "提醒：填入 8 碼公司統編即可精準攔截打錯統編。",
+  "toastNeedTarget": "請先輸入 8 碼公司統編，才能正確核對發票。",
   "dedupTitle": "本機防重索引",
   "dedupCountPrefix": "目前保存字軌筆數：",
   "clearDedupBtn": "清空防重索引",
@@ -1701,6 +1760,7 @@ const zhTWApp = {
   "rowCardBtn": "退件卡",
   "rowDelBtn": "移除",
   "cardModalTitle": "紅框退件圖卡預覽",
+  "cardCopyBtn": "複製圖卡",
   "cardDownloadBtn": "下載 PNG 圖卡",
   "cardTitle": "電子發票報帳異常退件通知",
   "cardTarget": "應開立統編",
@@ -1716,7 +1776,7 @@ const zhTWApp = {
   "helpSpecTitle": "財政部雙 QR 解析規則",
   "helpSpecBody": "左碼嚴格解析官方固定前 77 碼（字軌、民國日期、隨機碼、16 進位銷售額與總額、買賣方統編）。右碼若因折痕或褪色模糊，系統會自動容錯降級，仍可完成報帳核驗。",
   "helpTipsTitle": "抗皺折與無鏡頭測法",
-  "helpTipsBody": "遇到反光或皺折熱感紙請開啟「抗皺折二值化」。沒有鏡頭或手邊無發票時，直接切換「互動示範」即可測試真實雙 QR 解碼與退件流程。",
+  "helpTipsBody": "遇到反光或皺折熱感紙時，系統會自動啟用抗皺折二值化強化。沒有鏡頭或手邊無發票時，直接切換「互動示範」即可測試真實雙 QR 解碼與退件流程。",
   "otherApps": "查看 TaiOne 的其他應用程式 ↗",
   "otherAppsAria": "查看 TaiOne 的其他應用程式（另開分頁）",
   "prefsTitle": "掃描偏好設定",
@@ -13136,7 +13196,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
       return { ok: false, reason: 'BAD_TAX_ID_FORMAT', invoiceNo };
     }
     const verifyCode = text.slice(53, 77);
-    const taxAmount = Math.max(0, totalAmount - salesAmount);
+    // B2C receipts without buyer Tax ID often encode salesAmount as 00000000; avoid misreporting total as tax.
+    const taxAmount = (buyerTaxId === ZERO_TAX_ID && salesAmount === 0) ? 0 : Math.max(0, totalAmount - salesAmount);
 
     // Optional tail after position 77: :custom:itemCount:totalItemCount:encoding:item1:qty1:price1...
     let items = [];
@@ -13236,6 +13297,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     const duplicateInfo = context.duplicateInfo || null;
     const issues = [];
 
+    const hasValidTarget = isValidTaxId(targetTaxId);
+
     if (isDuplicate) {
       issues.push('DUPLICATE');
     }
@@ -13246,7 +13309,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
       issues.push('INVALID_BUYER_ID');
     }
 
-    if (targetTaxId && invoice.buyerTaxId !== ZERO_TAX_ID && invoice.buyerTaxId !== targetTaxId) {
+    if (!hasValidTarget) {
+      issues.push('NO_TARGET_TAX_ID');
+    } else if (invoice.buyerTaxId !== ZERO_TAX_ID && invoice.buyerTaxId !== targetTaxId) {
       issues.push('WRONG_TAX_ID');
     }
 
@@ -13259,6 +13324,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     let status = 'PASS';
     if (issues.includes('DUPLICATE')) status = 'DUPLICATE';
     else if (issues.includes('MISSING_TAX_ID')) status = 'MISSING_TAX_ID';
+    else if (issues.includes('NO_TARGET_TAX_ID')) status = 'NO_TARGET_TAX_ID';
     else if (issues.includes('WRONG_TAX_ID')) status = 'WRONG_TAX_ID';
     else if (issues.includes('INVALID_BUYER_ID')) status = 'INVALID_BUYER_ID';
     else if (issues.includes('PERIOD_MISMATCH')) status = 'PERIOD_MISMATCH';
@@ -13516,14 +13582,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     return { data: out, width, height };
   }
 
+  const ROI_LAYOUT = { padX: 0.04, padY: 0.16, gap: 0.02 };
+
   /**
    * Dual-ROI boxes positioned for side-by-side Taiwan e-Invoice QR codes.
+   * Aligned with .roi-overlay CSS padding (16% 4%) and gap (2%).
    */
   function computeRoiBoxes(width, height) {
-    const padX = Math.round(width * 0.04);
-    const padY = Math.round(height * 0.16);
-    const roiH = Math.round(height * 0.68);
-    const gap = Math.round(width * 0.02);
+    const padX = Math.round(width * ROI_LAYOUT.padX);
+    const padY = Math.round(height * ROI_LAYOUT.padY);
+    const roiH = Math.round(height * (1 - ROI_LAYOUT.padY * 2));
+    const gap = Math.round(width * ROI_LAYOUT.gap);
     const halfW = Math.floor((width - padX * 2 - gap) / 2);
     return {
       left: { x: padX, y: padY, w: Math.max(32, halfW), h: Math.max(32, roiH) },
@@ -13606,7 +13675,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
       else if (!rightRaw && parser.isRightQrCandidate(text)) rightRaw = text;
     };
 
-    if (useNative && !enhance) {
+    if (useNative) {
       const nativeHits = await detectMultiNative(srcCanvas);
       if (nativeHits.length) {
         for (const h of nativeHits) absorb(h);
@@ -13767,6 +13836,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
   }
 
   const api = {
+    ROI_LAYOUT,
     adaptiveBinarize,
     computeRoiBoxes,
     decodeDualQrFromCanvas,
@@ -14205,7 +14275,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     });
   }
 
-  const api = { renderRejectCardCanvas, downloadCanvasPng };
+  function copyCanvasPng(canvas) {
+    return new Promise((resolve) => {
+      if (!canvas?.toBlob || typeof navigator === 'undefined' || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+        return resolve(false);
+      }
+      canvas.toBlob(async (blob) => {
+        if (!blob) return resolve(false);
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          resolve(true);
+        } catch {
+          resolve(false);
+        }
+      }, 'image/png');
+    });
+  }
+
+  const api = { renderRejectCardCanvas, downloadCanvasPng, copyCanvasPng };
   global.CardExport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
@@ -14249,8 +14336,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     language.add(new Option(text.name, code));
   }
 
-  // Runtime state
-  let mode = 'demo'; // 'demo' | 'camera'
+  // Runtime state: mobile/touch devices default to camera-first; desktop defaults to demo
+  const isMobileFirst = Boolean(window.matchMedia?.('(max-width: 900px), (pointer: coarse)')?.matches);
+  let mode = isMobileFirst ? 'camera' : 'demo'; // 'demo' | 'camera'
   let activeDemoId = 'pass';
   let sessionRecords = [];
   let undoBackup = null;
@@ -14271,8 +14359,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     const node = el('toast');
     node.textContent = msg;
     node.hidden = false;
+    try { if (node.showPopover) node.showPopover(); } catch {}
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { node.hidden = true; }, 2200);
+    toastTimer = setTimeout(() => {
+      try { if (node.hidePopover) node.hidePopover(); } catch {}
+      node.hidden = true;
+    }, 2200);
   }
 
   function updateBusyFlag() {
@@ -14284,6 +14376,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     switch (code) {
       case 'PASS': return dict.statusPass;
       case 'MISSING_TAX_ID': return dict.statusMissing;
+      case 'NO_TARGET_TAX_ID': return dict.statusNoTarget;
       case 'WRONG_TAX_ID': return dict.statusWrong;
       case 'INVALID_BUYER_ID': return dict.statusInvalid;
       case 'DUPLICATE': return dict.statusDup;
@@ -14301,6 +14394,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     }
     if (rec.issues?.includes('MISSING_TAX_ID')) {
       parts.push(isZh ? `未登打買方統編，請向店家作廢重開統編 ${target}。` : `Missing buyer Tax ID — request re-issue with ${target}.`);
+    }
+    if (rec.issues?.includes('NO_TARGET_TAX_ID')) {
+      parts.push(isZh ? '尚未設定 8 碼公司統編，無法確認此發票是否歸屬本公司。' : 'Set your 8-digit company Tax ID first to verify this invoice.');
     }
     if (rec.issues?.includes('WRONG_TAX_ID')) {
       parts.push(isZh ? `統編誤開為 ${rec.buyerTaxId}，應為 ${target}。` : `Wrong buyer Tax ID (${rec.buyerTaxId}); expected ${target}.`);
@@ -14390,16 +14486,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
   function updateTaxBadge() {
     const val = el('targetTaxId').value.trim();
     const badge = el('taxCheckBadge');
+    const bar = el('settingsBar');
     const dict = t();
     badge.className = 'tax-badge';
     if (!val) {
       badge.textContent = dict.taxEmpty;
+      bar?.classList.add('needs-tax');
     } else if (P.isValidTaxId(val)) {
       badge.textContent = dict.taxValid;
       badge.classList.add('ok');
+      bar?.classList.remove('needs-tax');
     } else {
       badge.textContent = dict.taxInvalid;
       badge.classList.add('bad');
+      bar?.classList.add('needs-tax');
     }
   }
 
@@ -14451,8 +14551,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     const wrinkle = Number(el('wrinkleRange').value || 0);
     el('wrinkleVal').textContent = `${wrinkle}%`;
     Q.renderDemoInvoiceCanvas(stageCanvas, demo, {
-      wrinkle,
-      showBinarized: prefs.showBinarizedPreview
+      wrinkle
     });
     for (const btn of document.querySelectorAll('.preset-btn')) {
       btn.classList.toggle('active', btn.dataset.demo === demo.id);
@@ -14477,7 +14576,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     const total = sessionRecords.length;
     const passed = sessionRecords.filter(r => r.status === 'PASS').length;
     const flagged = total - passed;
-    const amount = sessionRecords.reduce((acc, r) => acc + (r.status === 'DUPLICATE' ? 0 : Number(r.totalAmount || 0)), 0);
+    const amount = sessionRecords.reduce((acc, r) => acc + (r.status === 'PASS' ? Number(r.totalAmount || 0) : 0), 0);
     el('statTotal').textContent = String(total);
     el('statPass').textContent = String(passed);
     el('statIssue').textContent = String(flagged);
@@ -14521,7 +14620,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
 
       const info = document.createElement('span');
       info.dir = 'ltr';
-      info.textContent = `${rec.isoDate} · B:${rec.buyerTaxId} · ${rec.rightQrStatus === 'OK' ? dict.rightOkLabel : dict.noRightLabel}`;
+      info.textContent = `${rec.isoDate} · ${dict.cardBuyer} ${rec.buyerTaxId} · ${rec.rightQrStatus === 'OK' ? dict.rightOkLabel : dict.noRightLabel}`;
       const srcTag = document.createElement('span');
       srcTag.className = 'tag';
       srcTag.textContent = rec.source === 'camera' ? dict.sourceCam : rec.source === 'file' ? dict.sourceFile : dict.sourceDemo;
@@ -14567,7 +14666,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
   async function recordDecodedResult(decoded, source) {
     const dict = t();
     if (!decoded.leftRaw) {
-      setVerdict('BAD', `${dict.engineLabel}: ${decoded.engine} · ${decoded.elapsedMs}ms`, dict.statusDecodedNone);
+      setVerdict('BAD', `${decoded.elapsedMs}ms`, dict.statusDecodedNone);
       playFeedback('INVALID_FORMAT');
       flashStage('INVALID_FORMAT');
       return null;
@@ -14575,7 +14674,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
 
     const merged = P.mergeLeftAndRight(decoded.leftRaw, decoded.rightRaw);
     if (!merged.ok) {
-      setVerdict('BAD', `${decoded.engine} · ${decoded.elapsedMs}ms`, `${dict.statusDecodedNone} (${merged.error})`);
+      setVerdict('BAD', `${decoded.elapsedMs}ms`, `${dict.statusDecodedNone} (${merged.error})`);
       playFeedback('INVALID_FORMAT');
       flashStage('INVALID_FORMAT');
       return null;
@@ -14630,7 +14729,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     scanningBusy = true;
     try {
       const decoded = await Q.decodeDualQrFromCanvas(canvas, {
-        enhance: prefs.adaptiveEnhance,
+        enhance: true,
         useNative: source === 'camera'
       });
       return await recordDecodedResult(decoded, source);
@@ -14658,6 +14757,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
 
   async function startCamera() {
     if (camStream) return stopCamera();
+    if (!P.isValidTaxId(prefs.targetTaxId)) {
+      showToast(t().toastNeedTarget);
+      el('targetTaxId').focus();
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
       showToast(t().camUnavailable);
       setVerdict('BAD', 'NO CAMERA', t().camUnavailable);
@@ -14674,8 +14777,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
       });
       cameraVideo.srcObject = camStream;
       await cameraVideo.play();
-      cameraVideo.hidden = !prefs.showBinarizedPreview ? false : true;
-      stageCanvas.hidden = !prefs.showBinarizedPreview;
+      cameraVideo.hidden = false;
+      stageCanvas.hidden = true;
       el('toggleCamera').textContent = t().stopCam;
       setVerdict('IDLE', 'LIVE', t().statusScanning);
       updateBusyFlag();
@@ -14703,24 +14806,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
         const ctx = scratch.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(cameraVideo, 0, 0, scratch.width, scratch.height);
 
-        if (prefs.showBinarizedPreview) {
-          stageCanvas.width = scratch.width;
-          stageCanvas.height = scratch.height;
-          const img = ctx.getImageData(0, 0, scratch.width, scratch.height);
-          const bin = Q.adaptiveBinarize(img, 0.12);
-          stageCanvas.getContext('2d').putImageData(new ImageData(bin.data, scratch.width, scratch.height), 0, 0);
-        }
-
         scanningBusy = true;
         try {
           const decoded = await Q.decodeDualQrFromCanvas(scratch, {
-            enhance: prefs.adaptiveEnhance,
+            enhance: true,
             useNative: true
           });
           if (decoded.leftRaw) {
             const trackNo = decoded.leftRaw.slice(0, 10).toUpperCase();
             const now = Date.now();
-            if (lastCamHit.invoiceNo === trackNo && now - lastCamHit.at < 2500) {
+            if (lastCamHit.invoiceNo === trackNo && now - lastCamHit.at < 5000) {
               return;
             }
             lastCamHit = { invoiceNo: trackNo, at: now };
@@ -14744,8 +14839,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     el('tabCamera').setAttribute('aria-selected', String(isCam));
     el('tabDemo').setAttribute('aria-selected', String(!isCam));
     el('cameraControls').hidden = !isCam;
-    el('demoControls').hidden = isCam;
-    roiOverlay.hidden = false;
+    const demoPanel = el('demoControls');
+    demoPanel.hidden = isCam;
+    if (!isCam && !isMobileFirst) demoPanel.open = true;
+    roiOverlay.hidden = !isCam;
     if (!isCam) {
       stopCamera();
       cameraVideo.hidden = true;
@@ -14906,20 +15003,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     prefs.allowPrevPeriod = e.target.checked;
     S.savePrefs(prefs);
   };
-  el('chkEnhance').onchange = e => {
-    prefs.adaptiveEnhance = e.target.checked;
-    S.savePrefs(prefs);
-  };
-  el('chkBinPreview').onchange = e => {
-    prefs.showBinarizedPreview = e.target.checked;
-    S.savePrefs(prefs);
-    if (camStream) {
-      cameraVideo.hidden = prefs.showBinarizedPreview;
-      stageCanvas.hidden = !prefs.showBinarizedPreview;
-    } else if (mode === 'demo') {
-      renderCurrentDemo();
-    }
-  };
   el('chkSound').onchange = e => {
     prefs.sound = e.target.checked;
     S.savePrefs(prefs);
@@ -14960,6 +15043,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
     showToast(t().toastCard);
   };
 
+  el('copyCardBtn').onclick = async () => {
+    if (!lastCardCanvas) return;
+    const ok = await C.copyCanvasPng(lastCardCanvas);
+    showToast(ok ? t().toastCardCopied : t().toastCopyUnsupported);
+  };
+
   el('downloadCardBtn').onclick = async () => {
     if (!lastCardCanvas) return;
     await C.downloadCanvasPng(lastCardCanvas, lastCardFilename);
@@ -14993,8 +15082,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = exports.de
   applyHashParams();
   el('targetTaxId').value = prefs.targetTaxId;
   el('allowPrevPeriod').checked = prefs.allowPrevPeriod;
-  el('chkEnhance').checked = prefs.adaptiveEnhance;
-  el('chkBinPreview').checked = prefs.showBinarizedPreview;
   el('chkSound').checked = prefs.sound;
   el('chkVibrate').checked = prefs.vibrate;
   translate();

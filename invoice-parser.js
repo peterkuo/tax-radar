@@ -162,7 +162,8 @@
       return { ok: false, reason: 'BAD_TAX_ID_FORMAT', invoiceNo };
     }
     const verifyCode = text.slice(53, 77);
-    const taxAmount = Math.max(0, totalAmount - salesAmount);
+    // B2C receipts without buyer Tax ID often encode salesAmount as 00000000; avoid misreporting total as tax.
+    const taxAmount = (buyerTaxId === ZERO_TAX_ID && salesAmount === 0) ? 0 : Math.max(0, totalAmount - salesAmount);
 
     // Optional tail after position 77: :custom:itemCount:totalItemCount:encoding:item1:qty1:price1...
     let items = [];
@@ -262,6 +263,8 @@
     const duplicateInfo = context.duplicateInfo || null;
     const issues = [];
 
+    const hasValidTarget = isValidTaxId(targetTaxId);
+
     if (isDuplicate) {
       issues.push('DUPLICATE');
     }
@@ -272,7 +275,9 @@
       issues.push('INVALID_BUYER_ID');
     }
 
-    if (targetTaxId && invoice.buyerTaxId !== ZERO_TAX_ID && invoice.buyerTaxId !== targetTaxId) {
+    if (!hasValidTarget) {
+      issues.push('NO_TARGET_TAX_ID');
+    } else if (invoice.buyerTaxId !== ZERO_TAX_ID && invoice.buyerTaxId !== targetTaxId) {
       issues.push('WRONG_TAX_ID');
     }
 
@@ -285,6 +290,7 @@
     let status = 'PASS';
     if (issues.includes('DUPLICATE')) status = 'DUPLICATE';
     else if (issues.includes('MISSING_TAX_ID')) status = 'MISSING_TAX_ID';
+    else if (issues.includes('NO_TARGET_TAX_ID')) status = 'NO_TARGET_TAX_ID';
     else if (issues.includes('WRONG_TAX_ID')) status = 'WRONG_TAX_ID';
     else if (issues.includes('INVALID_BUYER_ID')) status = 'INVALID_BUYER_ID';
     else if (issues.includes('PERIOD_MISMATCH')) status = 'PERIOD_MISMATCH';

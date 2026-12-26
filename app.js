@@ -36,8 +36,9 @@
     language.add(new Option(text.name, code));
   }
 
-  // Runtime state
-  let mode = 'demo'; // 'demo' | 'camera'
+  // Runtime state: mobile/touch devices default to camera-first; desktop defaults to demo
+  const isMobileFirst = Boolean(window.matchMedia?.('(max-width: 900px), (pointer: coarse)')?.matches);
+  let mode = isMobileFirst ? 'camera' : 'demo'; // 'demo' | 'camera'
   let activeDemoId = 'pass';
   let sessionRecords = [];
   let undoBackup = null;
@@ -58,8 +59,12 @@
     const node = el('toast');
     node.textContent = msg;
     node.hidden = false;
+    try { if (node.showPopover) node.showPopover(); } catch {}
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { node.hidden = true; }, 2200);
+    toastTimer = setTimeout(() => {
+      try { if (node.hidePopover) node.hidePopover(); } catch {}
+      node.hidden = true;
+    }, 2200);
   }
 
   function updateBusyFlag() {
@@ -71,6 +76,7 @@
     switch (code) {
       case 'PASS': return dict.statusPass;
       case 'MISSING_TAX_ID': return dict.statusMissing;
+      case 'NO_TARGET_TAX_ID': return dict.statusNoTarget;
       case 'WRONG_TAX_ID': return dict.statusWrong;
       case 'INVALID_BUYER_ID': return dict.statusInvalid;
       case 'DUPLICATE': return dict.statusDup;
@@ -88,6 +94,9 @@
     }
     if (rec.issues?.includes('MISSING_TAX_ID')) {
       parts.push(isZh ? `未登打買方統編，請向店家作廢重開統編 ${target}。` : `Missing buyer Tax ID — request re-issue with ${target}.`);
+    }
+    if (rec.issues?.includes('NO_TARGET_TAX_ID')) {
+      parts.push(isZh ? '尚未設定 8 碼公司統編，無法確認此發票是否歸屬本公司。' : 'Set your 8-digit company Tax ID first to verify this invoice.');
     }
     if (rec.issues?.includes('WRONG_TAX_ID')) {
       parts.push(isZh ? `統編誤開為 ${rec.buyerTaxId}，應為 ${target}。` : `Wrong buyer Tax ID (${rec.buyerTaxId}); expected ${target}.`);
@@ -177,16 +186,20 @@
   function updateTaxBadge() {
     const val = el('targetTaxId').value.trim();
     const badge = el('taxCheckBadge');
+    const bar = el('settingsBar');
     const dict = t();
     badge.className = 'tax-badge';
     if (!val) {
       badge.textContent = dict.taxEmpty;
+      bar?.classList.add('needs-tax');
     } else if (P.isValidTaxId(val)) {
       badge.textContent = dict.taxValid;
       badge.classList.add('ok');
+      bar?.classList.remove('needs-tax');
     } else {
       badge.textContent = dict.taxInvalid;
       badge.classList.add('bad');
+      bar?.classList.add('needs-tax');
     }
   }
 
@@ -238,8 +251,7 @@
     const wrinkle = Number(el('wrinkleRange').value || 0);
     el('wrinkleVal').textContent = `${wrinkle}%`;
     Q.renderDemoInvoiceCanvas(stageCanvas, demo, {
-      wrinkle,
-      showBinarized: prefs.showBinarizedPreview
+      wrinkle
     });
     for (const btn of document.querySelectorAll('.preset-btn')) {
       btn.classList.toggle('active', btn.dataset.demo === demo.id);
@@ -264,7 +276,7 @@
     const total = sessionRecords.length;
     const passed = sessionRecords.filter(r => r.status === 'PASS').length;
     const flagged = total - passed;
-    const amount = sessionRecords.reduce((acc, r) => acc + (r.status === 'DUPLICATE' ? 0 : Number(r.totalAmount || 0)), 0);
+    const amount = sessionRecords.reduce((acc, r) => acc + (r.status === 'PASS' ? Number(r.totalAmount || 0) : 0), 0);
     el('statTotal').textContent = String(total);
     el('statPass').textContent = String(passed);
     el('statIssue').textContent = String(flagged);
@@ -308,7 +320,7 @@
 
       const info = document.createElement('span');
       info.dir = 'ltr';
-      info.textContent = `${rec.isoDate} · B:${rec.buyerTaxId} · ${rec.rightQrStatus === 'OK' ? dict.rightOkLabel : dict.noRightLabel}`;
+      info.textContent = `${rec.isoDate} · ${dict.cardBuyer} ${rec.buyerTaxId} · ${rec.rightQrStatus === 'OK' ? dict.rightOkLabel : dict.noRightLabel}`;
       const srcTag = document.createElement('span');
       srcTag.className = 'tag';
       srcTag.textContent = rec.source === 'camera' ? dict.sourceCam : rec.source === 'file' ? dict.sourceFile : dict.sourceDemo;
@@ -354,7 +366,7 @@
   async function recordDecodedResult(decoded, source) {
     const dict = t();
     if (!decoded.leftRaw) {
-      setVerdict('BAD', `${dict.engineLabel}: ${decoded.engine} · ${decoded.elapsedMs}ms`, dict.statusDecodedNone);
+      setVerdict('BAD', `${decoded.elapsedMs}ms`, dict.statusDecodedNone);
       playFeedback('INVALID_FORMAT');
       flashStage('INVALID_FORMAT');
       return null;
@@ -362,7 +374,7 @@
 
     const merged = P.mergeLeftAndRight(decoded.leftRaw, decoded.rightRaw);
     if (!merged.ok) {
-      setVerdict('BAD', `${decoded.engine} · ${decoded.elapsedMs}ms`, `${dict.statusDecodedNone} (${merged.error})`);
+      setVerdict('BAD', `${decoded.elapsedMs}ms`, `${dict.statusDecodedNone} (${merged.error})`);
       playFeedback('INVALID_FORMAT');
       flashStage('INVALID_FORMAT');
       return null;
@@ -417,7 +429,7 @@
     scanningBusy = true;
     try {
       const decoded = await Q.decodeDualQrFromCanvas(canvas, {
-        enhance: prefs.adaptiveEnhance,
+        enhance: true,
         useNative: source === 'camera'
       });
       return await recordDecodedResult(decoded, source);
@@ -445,6 +457,10 @@
 
   async function startCamera() {
     if (camStream) return stopCamera();
+    if (!P.isValidTaxId(prefs.targetTaxId)) {
+      showToast(t().toastNeedTarget);
+      el('targetTaxId').focus();
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
       showToast(t().camUnavailable);
       setVerdict('BAD', 'NO CAMERA', t().camUnavailable);
@@ -461,8 +477,8 @@
       });
       cameraVideo.srcObject = camStream;
       await cameraVideo.play();
-      cameraVideo.hidden = !prefs.showBinarizedPreview ? false : true;
-      stageCanvas.hidden = !prefs.showBinarizedPreview;
+      cameraVideo.hidden = false;
+      stageCanvas.hidden = true;
       el('toggleCamera').textContent = t().stopCam;
       setVerdict('IDLE', 'LIVE', t().statusScanning);
       updateBusyFlag();
@@ -490,24 +506,16 @@
         const ctx = scratch.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(cameraVideo, 0, 0, scratch.width, scratch.height);
 
-        if (prefs.showBinarizedPreview) {
-          stageCanvas.width = scratch.width;
-          stageCanvas.height = scratch.height;
-          const img = ctx.getImageData(0, 0, scratch.width, scratch.height);
-          const bin = Q.adaptiveBinarize(img, 0.12);
-          stageCanvas.getContext('2d').putImageData(new ImageData(bin.data, scratch.width, scratch.height), 0, 0);
-        }
-
         scanningBusy = true;
         try {
           const decoded = await Q.decodeDualQrFromCanvas(scratch, {
-            enhance: prefs.adaptiveEnhance,
+            enhance: true,
             useNative: true
           });
           if (decoded.leftRaw) {
             const trackNo = decoded.leftRaw.slice(0, 10).toUpperCase();
             const now = Date.now();
-            if (lastCamHit.invoiceNo === trackNo && now - lastCamHit.at < 2500) {
+            if (lastCamHit.invoiceNo === trackNo && now - lastCamHit.at < 5000) {
               return;
             }
             lastCamHit = { invoiceNo: trackNo, at: now };
@@ -531,8 +539,10 @@
     el('tabCamera').setAttribute('aria-selected', String(isCam));
     el('tabDemo').setAttribute('aria-selected', String(!isCam));
     el('cameraControls').hidden = !isCam;
-    el('demoControls').hidden = isCam;
-    roiOverlay.hidden = false;
+    const demoPanel = el('demoControls');
+    demoPanel.hidden = isCam;
+    if (!isCam && !isMobileFirst) demoPanel.open = true;
+    roiOverlay.hidden = !isCam;
     if (!isCam) {
       stopCamera();
       cameraVideo.hidden = true;
@@ -693,20 +703,6 @@
     prefs.allowPrevPeriod = e.target.checked;
     S.savePrefs(prefs);
   };
-  el('chkEnhance').onchange = e => {
-    prefs.adaptiveEnhance = e.target.checked;
-    S.savePrefs(prefs);
-  };
-  el('chkBinPreview').onchange = e => {
-    prefs.showBinarizedPreview = e.target.checked;
-    S.savePrefs(prefs);
-    if (camStream) {
-      cameraVideo.hidden = prefs.showBinarizedPreview;
-      stageCanvas.hidden = !prefs.showBinarizedPreview;
-    } else if (mode === 'demo') {
-      renderCurrentDemo();
-    }
-  };
   el('chkSound').onchange = e => {
     prefs.sound = e.target.checked;
     S.savePrefs(prefs);
@@ -747,6 +743,12 @@
     showToast(t().toastCard);
   };
 
+  el('copyCardBtn').onclick = async () => {
+    if (!lastCardCanvas) return;
+    const ok = await C.copyCanvasPng(lastCardCanvas);
+    showToast(ok ? t().toastCardCopied : t().toastCopyUnsupported);
+  };
+
   el('downloadCardBtn').onclick = async () => {
     if (!lastCardCanvas) return;
     await C.downloadCanvasPng(lastCardCanvas, lastCardFilename);
@@ -780,8 +782,6 @@
   applyHashParams();
   el('targetTaxId').value = prefs.targetTaxId;
   el('allowPrevPeriod').checked = prefs.allowPrevPeriod;
-  el('chkEnhance').checked = prefs.adaptiveEnhance;
-  el('chkBinPreview').checked = prefs.showBinarizedPreview;
   el('chkSound').checked = prefs.sound;
   el('chkVibrate').checked = prefs.vibrate;
   translate();

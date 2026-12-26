@@ -186,6 +186,21 @@ test('MoF Left QR 77-char strict parsing, Right QR fallback, and evaluation logi
   assert.equal(deg.ok, true);
   assert.equal(deg.invoice.rightQrStatus, 'DEGRADED');
   assert.equal(P.evaluateInvoice(deg.invoice, { targetTaxId: '24536806', targetPeriod: '115-11' }).status, 'PASS');
+
+  // Empty or invalid targetTaxId must NEVER return PASS for another company's invoice
+  const noTarget = P.evaluateInvoice(pass.invoice, { targetTaxId: '', targetPeriod: '115-11' });
+  assert.equal(noTarget.status, 'NO_TARGET_TAX_ID');
+  assert.equal(noTarget.ok, false);
+  const badTarget = P.evaluateInvoice(pass.invoice, { targetTaxId: '12345678', targetPeriod: '115-11' });
+  assert.equal(badTarget.status, 'NO_TARGET_TAX_ID');
+
+  // B2C receipt (buyer 00000000) with salesAmount=0 must report taxAmount=0 (not totalAmount)
+  const b2cRaw = 'AB1234567811511184829000000000000017C0000000022099131ABcd1234EFgh5678IJkl9012';
+  const b2c = P.parseLeftQr(b2cRaw);
+  assert.equal(b2c.ok, true);
+  assert.equal(b2c.salesAmount, 0);
+  assert.equal(b2c.totalAmount, 380);
+  assert.equal(b2c.taxAmount, 0);
 });
 
 test('UTF-8 BOM CSV escapes quotes and neutralizes spreadsheet formula injection', () => {

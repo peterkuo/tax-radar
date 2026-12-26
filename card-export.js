@@ -186,7 +186,24 @@
     });
   }
 
-  const api = { renderRejectCardCanvas, downloadCanvasPng };
+  function copyCanvasPng(canvas) {
+    return new Promise((resolve) => {
+      if (!canvas?.toBlob || typeof navigator === 'undefined' || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+        return resolve(false);
+      }
+      canvas.toBlob(async (blob) => {
+        if (!blob) return resolve(false);
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          resolve(true);
+        } catch {
+          resolve(false);
+        }
+      }, 'image/png');
+    });
+  }
+
+  const api = { renderRejectCardCanvas, downloadCanvasPng, copyCanvasPng };
   global.CardExport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

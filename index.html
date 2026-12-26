@@ -40,17 +40,37 @@
       <div class="brand">
         <strong id="appHeading" data-text="appTitle">TaxRadar</strong>
         <span class="version-group" dir="ltr">
-          <small id="version">v001</small>
+          <small id="version">v002</small>
           <small class="beta-tag" data-text="badgeBeta">Beta</small>
           <small class="byline">by TaiOne</small>
         </span>
       </div>
       <div class="top-actions">
-        <button id="shareLink" type="button" class="btn-ghost btn-compact" data-text="shareLinkBtn">Copy Link</button>
+        <button id="shareLink" type="button" class="btn-ghost btn-compact" data-text="shareLinkBtn">Share Tax ID Link</button>
         <select id="language" aria-label="Language"></select>
         <button id="help" type="button" class="btn-icon" aria-label="Help" aria-haspopup="dialog">?</button>
       </div>
     </header>
+
+    <section id="settingsBar" class="card settings-card" aria-label="Company settings">
+      <div class="field-grid">
+        <div class="field">
+          <label for="targetTaxId" data-text="targetTaxLabel">Company Tax ID (8 digits)</label>
+          <div class="tax-input-wrap">
+            <input id="targetTaxId" type="text" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr" placeholder="24536806">
+            <span id="taxCheckBadge" class="tax-badge" data-text="taxEmpty">Enter 8 digits</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="targetPeriod" data-text="periodLabel">Claim Period</label>
+          <select id="targetPeriod"></select>
+        </div>
+        <label class="inline-check">
+          <input id="allowPrevPeriod" type="checkbox">
+          <span data-text="allowPrevLabel">Allow previous period</span>
+        </label>
+      </div>
+    </section>
 
     <div class="grid-layout">
       <section class="scanner-column" aria-label="Scanner">
@@ -62,9 +82,9 @@
         <div id="stageWrap" class="stage-wrap">
           <video id="cameraVideo" playsinline muted autoplay hidden></video>
           <canvas id="stageCanvas" width="640" height="420"></canvas>
-          <div id="roiOverlay" class="roi-overlay" aria-hidden="true">
-            <div class="roi-box roi-left"><span>L · 77+</span></div>
-            <div class="roi-box roi-right"><span>R · **</span></div>
+          <div id="roiOverlay" class="roi-overlay" aria-hidden="true" hidden>
+            <div class="roi-box roi-left"><span data-text="roiLeft">Left QR</span></div>
+            <div class="roi-box roi-right"><span data-text="roiRight">Right QR</span></div>
           </div>
           <div id="flashFrame" class="flash-frame" aria-hidden="true"></div>
         </div>
@@ -78,33 +98,34 @@
           <button id="toggleTorch" type="button" class="btn-ghost" data-text="torchBtn" hidden>Torch</button>
         </div>
 
-        <div id="demoControls" class="demo-panel">
-          <div class="preset-row" id="demoPresets">
-            <button type="button" class="preset-btn active" data-demo="pass" data-text="demoPass">Pass</button>
-            <button type="button" class="preset-btn" data-demo="missing" data-text="demoMissing">No Tax ID</button>
-            <button type="button" class="preset-btn" data-demo="wrong" data-text="demoWrong">Wrong ID</button>
-            <button type="button" class="preset-btn" data-demo="period" data-text="demoPeriod">Old Period</button>
-            <button type="button" class="preset-btn" data-demo="degraded" data-text="demoDegraded">Right Fold</button>
-            <button type="button" class="preset-btn" data-demo="prev" data-text="demoPrev">Prev Period</button>
+        <details id="demoControls" class="demo-panel">
+          <summary data-text="demoDrawerTitle">Interactive Demo &amp; Test Samples</summary>
+          <div class="demo-panel-body">
+            <div class="preset-row" id="demoPresets">
+              <button type="button" class="preset-btn active" data-demo="pass" data-text="demoPass">Pass</button>
+              <button type="button" class="preset-btn" data-demo="missing" data-text="demoMissing">No Tax ID</button>
+              <button type="button" class="preset-btn" data-demo="wrong" data-text="demoWrong">Wrong ID</button>
+              <button type="button" class="preset-btn" data-demo="period" data-text="demoPeriod">Old Period</button>
+              <button type="button" class="preset-btn" data-demo="degraded" data-text="demoDegraded">Right Fold</button>
+              <button type="button" class="preset-btn" data-demo="prev" data-text="demoPrev">Prev Period</button>
+            </div>
+            <div class="demo-slider-row">
+              <label for="wrinkleRange" data-text="demoWrinkleLabel">Wrinkle / Shadow</label>
+              <input id="wrinkleRange" type="range" min="0" max="85" value="0">
+              <output id="wrinkleVal" dir="ltr">0%</output>
+            </div>
+            <div class="control-row">
+              <button id="scanDemoBtn" type="button" class="btn-primary" data-text="demoScanBtn">Scan Demo Invoice</button>
+              <button id="scanDemoAllBtn" type="button" class="btn-secondary" data-text="demoScanAllBtn">Run Batch Demo</button>
+              <label class="file-btn" for="demoPhotoInput">
+                <span data-text="importPhoto">Import Photo</span>
+                <input id="demoPhotoInput" type="file" accept="image/*" hidden>
+              </label>
+            </div>
           </div>
-          <div class="demo-slider-row">
-            <label for="wrinkleRange" data-text="demoWrinkleLabel">Wrinkle / Shadow</label>
-            <input id="wrinkleRange" type="range" min="0" max="85" value="0">
-            <output id="wrinkleVal" dir="ltr">0%</output>
-          </div>
-          <div class="control-row">
-            <button id="scanDemoBtn" type="button" class="btn-primary" data-text="demoScanBtn">Scan Demo Invoice</button>
-            <button id="scanDemoAllBtn" type="button" class="btn-secondary" data-text="demoScanAllBtn">Run Batch Demo</button>
-            <label class="file-btn" for="demoPhotoInput">
-              <span data-text="importPhoto">Import Photo</span>
-              <input id="demoPhotoInput" type="file" accept="image/*" hidden>
-            </label>
-          </div>
-        </div>
+        </details>
 
         <div class="toggle-strip">
-          <label class="chip-toggle"><input id="chkEnhance" type="checkbox" checked><span data-text="filterLabel">Anti-wrinkle</span></label>
-          <label class="chip-toggle"><input id="chkBinPreview" type="checkbox"><span data-text="previewBinLabel">B&amp;W Preview</span></label>
           <label class="chip-toggle"><input id="chkSound" type="checkbox" checked><span data-text="soundLabel">Sound</span></label>
           <label class="chip-toggle"><input id="chkVibrate" type="checkbox" checked><span data-text="vibrateLabel">Vibrate</span></label>
         </div>
@@ -119,37 +140,17 @@
         </div>
       </section>
 
-      <section class="ledger-column" aria-label="Settings and expense batch">
-        <div class="card settings-card">
-          <div class="field-grid">
-            <div class="field">
-              <label for="targetTaxId" data-text="targetTaxLabel">Company Tax ID (8 digits)</label>
-              <div class="tax-input-wrap">
-                <input id="targetTaxId" type="text" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr" placeholder="24536806">
-                <span id="taxCheckBadge" class="tax-badge" data-text="taxEmpty">Enter 8 digits</span>
-              </div>
-            </div>
-            <div class="field">
-              <label for="targetPeriod" data-text="periodLabel">Claim Period</label>
-              <select id="targetPeriod"></select>
-            </div>
-          </div>
-          <label class="inline-check">
-            <input id="allowPrevPeriod" type="checkbox">
-            <span data-text="allowPrevLabel">Allow previous period</span>
-          </label>
-        </div>
-
+      <section class="ledger-column" aria-label="Expense batch">
         <div class="stats-grid" aria-label="Summary">
           <div class="stat-box"><span data-text="statTotal">Scanned</span><output id="statTotal" dir="ltr">0</output></div>
           <div class="stat-box stat-ok"><span data-text="statPass">Passed</span><output id="statPass" dir="ltr">0</output></div>
           <div class="stat-box stat-bad"><span data-text="statIssue">Flagged</span><output id="statIssue" dir="ltr">0</output></div>
-          <div class="stat-box"><span data-text="statAmount">Total NT$</span><output id="statAmount" dir="ltr">0</output></div>
+          <div class="stat-box"><span data-text="statAmount">Valid NT$</span><output id="statAmount" dir="ltr">0</output></div>
         </div>
 
         <div class="export-bar">
           <button id="exportCsvBtn" type="button" class="btn-primary" data-text="exportCsv">Export CSV (Excel)</button>
-          <button id="exportCardBtn" type="button" class="btn-danger" data-text="exportCard">Rejection Card PNG</button>
+          <button id="exportCardBtn" type="button" class="btn-secondary" data-text="exportCard">Rejection Card PNG</button>
           <button id="clearBatchBtn" type="button" class="btn-ghost" data-text="clearBatch">Clear Batch</button>
         </div>
 
@@ -164,7 +165,7 @@
       </section>
     </div>
 
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" hidden></div>
   </main>
 
   <dialog id="cardDialog" aria-labelledby="cardModalHeading">
@@ -174,7 +175,8 @@
     </form>
     <div id="cardPreviewHost" class="card-preview-host"></div>
     <div class="dialog-actions">
-      <button id="downloadCardBtn" type="button" class="btn-danger" data-text="cardDownloadBtn">Download PNG</button>
+      <button id="copyCardBtn" type="button" class="btn-secondary" data-text="cardCopyBtn">Copy Image</button>
+      <button id="downloadCardBtn" type="button" class="btn-primary" data-text="cardDownloadBtn">Download PNG</button>
     </div>
   </dialog>
 

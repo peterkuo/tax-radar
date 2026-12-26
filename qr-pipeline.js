@@ -51,14 +51,17 @@
     return { data: out, width, height };
   }
 
+  const ROI_LAYOUT = { padX: 0.04, padY: 0.16, gap: 0.02 };
+
   /**
    * Dual-ROI boxes positioned for side-by-side Taiwan e-Invoice QR codes.
+   * Aligned with .roi-overlay CSS padding (16% 4%) and gap (2%).
    */
   function computeRoiBoxes(width, height) {
-    const padX = Math.round(width * 0.04);
-    const padY = Math.round(height * 0.16);
-    const roiH = Math.round(height * 0.68);
-    const gap = Math.round(width * 0.02);
+    const padX = Math.round(width * ROI_LAYOUT.padX);
+    const padY = Math.round(height * ROI_LAYOUT.padY);
+    const roiH = Math.round(height * (1 - ROI_LAYOUT.padY * 2));
+    const gap = Math.round(width * ROI_LAYOUT.gap);
     const halfW = Math.floor((width - padX * 2 - gap) / 2);
     return {
       left: { x: padX, y: padY, w: Math.max(32, halfW), h: Math.max(32, roiH) },
@@ -141,7 +144,7 @@
       else if (!rightRaw && parser.isRightQrCandidate(text)) rightRaw = text;
     };
 
-    if (useNative && !enhance) {
+    if (useNative) {
       const nativeHits = await detectMultiNative(srcCanvas);
       if (nativeHits.length) {
         for (const h of nativeHits) absorb(h);
@@ -302,6 +305,7 @@
   }
 
   const api = {
+    ROI_LAYOUT,
     adaptiveBinarize,
     computeRoiBoxes,
     decodeDualQrFromCanvas,
